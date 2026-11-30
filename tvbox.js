@@ -190,8 +190,10 @@ async function handle(req, res, url) {
       type_id: s.key, type_name: s.name + '（' + s.count + '）', type_en: s.key,
     }));
 
-    // 详情：ids 优先（不同版本分别用 ac=detail 或 ac=videolist&ids=）
-    if (ids || ac === 'detail') {
+    // 详情：必须带 ids。影视仓点分类时发的是 ac=detail&t=<分类>&pg=1&f=（没有 ids），
+    // 若把 ac=detail 一律当详情会返回空数组，导致「分类菜单有、点进去空白」。
+    // 所以这里只认 ids，无 ids 的 ac=detail 继续往下走到分类列表逻辑。
+    if (ids) {
       const list = ids.split(',').filter(Boolean)
         .map(id => courses.find(c => c.id === id))
         .filter(Boolean).map(c => vodDetail(c, base));
