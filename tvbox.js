@@ -150,7 +150,9 @@ async function handle(req, res, url) {
   const q = url.searchParams;
   const base = origin(req);
 
-  if (p === '/tvbox/api.php') {
+  // 苹果 CMS 接口路径常见变体：/tvbox/api.php、/tvbox/api.php/provide/vod、
+  // /tvbox/api.php/provide/vod/ 都归到同一个处理器
+  if (p === '/tvbox/api.php' || p.startsWith('/tvbox/api.php/')) {
     // 影视仓 / TVBox 的苹果 CMS V10 蜘蛛统一用 ac=videolist 处理首页/分类/详情/搜索，
     // 老版本用 ac=list / ac=detail / ac=search。这里都兼容。
     const ac = q.get('ac') || 'videolist';
