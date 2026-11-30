@@ -67,6 +67,15 @@ function origin(req) {
   return 'http://' + host;
 }
 
+// ---------- 学段 ----------
+// 与前端 app.js 的 PRIMARY_GRADES 保持一致：有小学年级的算小学，其余算高中。
+// 电视端分类按「学段 + 学科」拆开，避免小学数学和高中数学混在同一个分类里。
+const PRIMARY_GRADES = new Set(['一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '小学通用']);
+function stageOf(c) { return PRIMARY_GRADES.has(c.grade) ? 'primary' : 'senior'; }
+function stageName(c) { return stageOf(c) === 'primary' ? '小学' : '高中'; }
+function catKey(c) { return stageOf(c) + '-' + (c.subject || 'other'); }
+function catName(c) { return stageName(c) + (c.subjectName || c.subject || 'other'); }
+
 // ---------- 苹果 CMS 数据格式 ----------
 
 function vodBrief(c, base) {
@@ -74,7 +83,7 @@ function vodBrief(c, base) {
     vod_id: c.id,
     vod_name: c.title,
     vod_sub: (c.creator || '') + ' · ' + (c.topic || ''),
-    vod_class: c.subjectName || c.subject,
+    vod_class: catName(c),
     vod_tag: (c.tags || []).join(','),
     vod_actor: c.creator || '',
     vod_remarks: c.partCount > 1 ? (c.partCount + ' 集') : '单集',
@@ -102,7 +111,7 @@ function vodDetail(c, base) {
     vod_name: c.title,
     vod_pic: c.cover || '',
     vod_remarks: c.partCount > 1 ? (c.partCount + ' 集') : '单集',
-    vod_content: (c.reason || '') + '｜' + (c.creator || '') + ' · ' + (c.topic || '') + ' · ' + (c.grade || ''),
+    vod_content: (c.reason || '') + '｜' + catName(c) + ' · ' + (c.creator || '') + ' · ' + (c.topic || '') + ' · ' + (c.grade || ''),
     vod_play_from: '课栈',
     vod_play_url: play,
     vod_play_note: '',
@@ -113,31 +122,44 @@ function subjects() {
   const { courses } = loadData();
   const m = {};
   courses.forEach(c => {
-    const k = c.subject || 'other';
-    if (!m[k]) m[k] = { key: k, name: c.subjectName || k, count: 0 };
+    const k = catKey(c);
+    if (!m[k]) m[k] = { key: k, name: catName(c), count: 0 };
     m[k].count++;
   });
-  return Object.values(m);
+  // 小学在前、高中在后；学段内按名称排序，保证影视仓菜单顺序稳定
+  return Object.values(m).sort((a, b) => {
+    const sa = a.key.startsWith('primary-') ? 0 : 1;
+    const sb = b.key.startsWith('primary-') ? 0 : 1;
+    return sa - sb || a.name.localeCompare(b.name, 'zh');
+  });
 }
 
-// 影视仓各版本回传分类 id 的形态不一：可能是 subject key(math)、中文名(数学)、
-// 带数量的 type_name(数学（25）)、或 class 里的数字序号。这里统一归一。
+// 影视仓各版本回传分类 id 的形态不一：可能是新 id(primary-math)、中文名(小学数学)、
+// 带数量的 type_name(小学数学（10）)、class 数字序号，或旧版裸学科 id(math/数学)。
+// 这里统一归一；旧 id 仍返回该学科全部学段，避免影视仓旧缓存点进去空白。
 function matchCategory(courses, id) {
   if (!id) return courses;
-  let all = courses.filter(c =>
-    (c.subject || 'other') === id || c.id === id || (c.subjectName || '') === id);
+  const raw = String(id).trim();
+  const clean = raw.replace(/[（(]\s*\d+\s*[）)]/g, '').trim();
+
+  // 1. 新分类 id 与「学段+学科」中文名
+  let all = courses.filter(c => catKey(c) === raw || c.id === raw);
   if (all.length) return all;
-  const clean = String(id).replace(/[（(]\s*\d+\s*[）)]/g, '').trim();
-  if (clean && clean !== id) {
-    all = courses.filter(c => (c.subjectName || '') === clean || (c.subject || '') === clean);
-    if (all.length) return all;
+  all = courses.filter(c => catKey(c) === clean || catName(c) === clean || catName(c) === raw);
+  if (all.length) return all;
+
+  // 2. 数字序号（影视仓可能把 class 顺序当 id 回传）
+  if (/^\d+$/.test(raw)) {
+    const s = subjects()[parseInt(raw, 10) - 1];
+    if (s) return courses.filter(c => catKey(c) === s.key);
   }
-  if (/^\d+$/.test(id)) {
-    const subs = subjects();
-    const s = subs[parseInt(id, 10) - 1];
-    if (s) return courses.filter(c => (c.subject || 'other') === s.key);
-  }
-  return courses.filter(c => (c.subjectName || '').includes(id));
+
+  // 3. 旧版裸学科 id：返回两个学段的该学科，兼容旧缓存
+  all = courses.filter(c => (c.subject || 'other') === clean || (c.subjectName || '') === clean);
+  if (all.length) return all;
+
+  // 4. 兜底模糊匹配
+  return courses.filter(c => catName(c).includes(raw) || (c.subjectName || '').includes(raw));
 }
 
 // ---------- B 站取流 ----------

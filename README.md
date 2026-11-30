@@ -237,7 +237,7 @@ sudo systemctl start kezhan
 
 5. **课程数据为人工核对的静态文件**（`public/data/courses.json`），按 B 站搜索页播放量排序挑选。播放量会变化，如需更新，替换该文件即可，不需要重启。
 
-6. **当前 56 门课程全部来自 B 站**。国家中小学智慧教育平台的官方课程暂未纳入——该平台没有稳定的公开嵌入播放 ID，若后续需要，需按学科逐个确认课程页再补入 `courses.json`。
+6. **当前 106 门课程全部来自 B 站**。国家中小学智慧教育平台的官方课程暂未纳入——该平台没有稳定的公开嵌入播放 ID，若后续需要，需按学科逐个确认课程页再补入 `courses.json`。
 
 7. **学习码即凭证**。知道码的人就能读写该码的进度。这是「家庭内部使用」的定位；如果要暴露到公网，请在反向代理上加一层 Basic Auth 或 HTTPS + 访问控制。
 
@@ -364,9 +364,9 @@ schema.sql                  D1 建表语句
 
 `<服务器 IP>` 填跑 `server.js` 那台机器（如 `192.168.12.133`）。手机、电视同一局域网即可；不在家需配合内网穿透或反代。
 
-**它不是把 2990 集下载下来**，而是把 `bvid` 实时换成 B 站可播直链：
+**它不是把 5185 集下载下来**，而是把 `bvid` 实时换成 B 站可播直链：
 
-1. 仓库里的 `public/data/cids.json` 存好每集 cid（56 门 / 2987 集，用 `node tools/build_cids.js` 生成）
+1. 仓库里的 `public/data/cids.json` 存好每集 cid（106 门 / 5185 集，用 `node tools/build_cids.js` 生成）
 2. 电视请求 `/tvbox/api.php?ac=detail&ids=math-01` 拿到分集列表
 3. 点某一集时访问 `/tvbox/play?bvid=xxx&cid=yyy`，服务端调 B 站 `playurl` 接口拿到 mp4 直链，302 跳转给电视
 
@@ -399,8 +399,8 @@ deploy.sh                 自建部署脚本（Debian/Armbian，一条命令装�
 public/index.html         页面骨架
 public/app.css            样式（含深色模式、移动端断点）
 public/app.js             前端逻辑：筛选、分集播放、进度、家长视图
-public/data/courses.json  课程库（56 门 / 2990 集，含封面与推荐理由）
-public/data/cids.json     B 站分集 cid 映射（56 门 / 2987 集，供电视端播放）
+public/data/courses.json  课程库（106 门 / 5188 集，含封面与推荐理由）
+public/data/cids.json     B 站分集 cid 映射（106 门 / 5185 集，供电视端播放）
 public/_routes.json       Cloudflare Pages 路由规则（仅 /api/* 走 Functions）
 functions/api/[[path]].js Cloudflare 版进度 API（D1 存储）
 schema.sql                D1 建表语句
@@ -433,3 +433,18 @@ node tools/merge_primary.js                 # 补全封面/UP主/分集 cid 并�
 **影视仓首页空白排查**：影视仓首页请求 `ac=videolist`，老版本用 `ac=list`。
 `tvbox.js` 现已兼容两者，并支持 `t=` 分类、`ids=` 详情、`wd=` 搜索。
 自检：`curl 'http://<IP>:<端口>/tvbox/api.php?ac=videolist'` 应返回 `class` 和 `list` 两个数组。
+
+## 十四、电视端学段分类
+
+影视仓 / TVBox 的分类按「学段 + 学科」拆分，共 9 个：
+
+- 小学：奥数思维、纪录片、数学、英语、语文（各 10 门）
+- 高中：化学（12）、数学（15）、物理（16）、英语（13）
+
+只有两个学段都有的学科才拆成两项；小学独有的语文/奥数/纪录片、高中独有的物理/化学保持单条。
+分类 id 形如 `primary-math` / `senior-math`，中文名「小学数学」「高中数学」也能直接回传；
+旧版裸 id（`math` / `数学`）仍然兼容，返回该学科两个学段，避免影视仓旧缓存点进去空白。
+
+网页版与电视端用同一套学段判断：课程年级属于一年级～六年级或「小学通用」即算小学。
+
+> 更新 `tvbox.js` 后，影视仓需要清除数据并重新导入配置，才会刷新出新的 9 个分类。
