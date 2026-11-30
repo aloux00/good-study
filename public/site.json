@@ -1,0 +1,19 @@
+{
+  "sites": [
+    {
+      "key": "kezhan",
+      "name": "课栈·小学与高中课程",
+      "type": 1,
+      "api": "http://192.168.12.133:8116/tvbox/api.php",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 1
+    }
+  ],
+  "flags": {
+    "search": 1,
+    "quickSearch": 1,
+    "filter": 0
+  }
+}
