@@ -1,0 +1,86 @@
+{
+  "note": "小学高分人工精选：语文/数学/英语/奥数思维/纪录片共 50 门。字段 title/grade/topic/tags 为人工核对，播放与口碑取自采集快照，分集与封面由合并脚本实时补全。",
+  "generatedAt": "2026-11-30",
+  "groups": [
+    {
+      "subject": "chinese",
+      "subjectName": "语文",
+      "items": [
+        { "bvid": "BV14T4y1c7M2", "title": "六年级语文上册同步课", "grade": "六年级", "topic": "教材同步", "tags": ["2026新版", "上册"] },
+        { "bvid": "BV1ht411M7YH", "title": "跟特级教师学拼音", "grade": "一年级", "topic": "拼音启蒙", "tags": ["部编人教版", "名师"] },
+        { "bvid": "BV1ma411Z73H", "title": "看动画识拼音（20集全）", "grade": "一年级", "topic": "拼音启蒙", "tags": ["动画", "零基础"] },
+        { "bvid": "BV1X54y1y74c", "title": "一年级语文上册同步课", "grade": "一年级", "topic": "教材同步", "tags": ["2026新版", "上册"] },
+        { "bvid": "BV1sh411975e", "title": "三年级语文上册同步课", "grade": "三年级", "topic": "教材同步", "tags": ["2026新版", "上册"] },
+        { "bvid": "BV1n7411b7rq", "title": "阅读理解与作文基础技巧班", "grade": "小学通用", "topic": "阅读写作", "tags": ["阅读理解", "作文"] },
+        { "bvid": "BV1Ka4y1v7jP", "title": "六年级语文下册·同上一堂课", "grade": "六年级", "topic": "教材同步", "tags": ["CETV", "下册"] },
+        { "bvid": "BV1vC4y1p7Sx", "title": "二年级语文下册·同上一堂课", "grade": "二年级", "topic": "教材同步", "tags": ["CETV", "下册"] },
+        { "bvid": "BV1BK4y1t7hV", "title": "四年级语文下册·同上一堂课", "grade": "四年级", "topic": "教材同步", "tags": ["CETV", "下册"] },
+        { "bvid": "BV1zbDgYhEW9", "title": "唐诗三百首唱游动画", "grade": "小学通用", "topic": "古诗启蒙", "tags": ["古诗词", "动画"] }
+      ]
+    },
+    {
+      "subject": "math",
+      "subjectName": "数学",
+      "items": [
+        { "bvid": "BV1pz4y1677C", "title": "六年级数学上册（北师大版）", "grade": "六年级", "topic": "教材同步", "tags": ["北师大版", "上册"] },
+        { "bvid": "BV1Nh41187to", "title": "1-6年级数学知识点名师讲解", "grade": "小学通用", "topic": "知识梳理", "tags": ["公式汇总", "解题技巧"] },
+        { "bvid": "BV1db411x7fB", "title": "六年级数学上册·胡青青38讲", "grade": "六年级", "topic": "名师课程", "tags": ["系统课", "上册"] },
+        { "bvid": "BV18S3xzNE1B", "title": "三年级数学上册动画课堂", "grade": "三年级", "topic": "动画课堂", "tags": ["趣味动画", "上册"] },
+        { "bvid": "BV126gozmEJQ", "title": "人教版六上数学（69集全）", "grade": "六年级", "topic": "教材同步", "tags": ["人教版", "上册"] },
+        { "bvid": "BV1F7411Z7mn", "title": "五年级数学下册（北师大版）", "grade": "五年级", "topic": "教材同步", "tags": ["北师大版", "下册"] },
+        { "bvid": "BV1S7411o7mc", "title": "六年级数学下册（北师大版）", "grade": "六年级", "topic": "教材同步", "tags": ["北师大版", "下册"] },
+        { "bvid": "BV1e7411o7qT", "title": "四年级数学下册（北师大版）", "grade": "四年级", "topic": "教材同步", "tags": ["北师大版", "下册"] },
+        { "bvid": "BV1Ztc4eaEcz", "title": "三年级数学下册名师课程（55集全）", "grade": "三年级", "topic": "名师课程", "tags": ["系统课", "下册"] },
+        { "bvid": "BV1L4411b7bC", "title": "一年级数学动画课堂", "grade": "一年级", "topic": "动画课堂", "tags": ["趣味动画", "启蒙"] }
+      ]
+    },
+    {
+      "subject": "english",
+      "subjectName": "英语",
+      "items": [
+        { "bvid": "BV1UXq5YWEoT", "title": "清华幼儿英语语感启蒙（120集全）", "grade": "小学通用", "topic": "英语启蒙", "tags": ["磨耳朵", "零基础"] },
+        { "bvid": "BV19r4y1y7Hp", "title": "1-6年级英语知识点名师讲解", "grade": "小学通用", "topic": "知识梳理", "tags": ["语法", "单词"] },
+        { "bvid": "BV13G3uzxE5v", "title": "小学英语自然拼读课（108集全）", "grade": "小学通用", "topic": "自然拼读", "tags": ["音标", "发音规则"] },
+        { "bvid": "BV1Ut4y1S7vn", "title": "六年级英语上册（人教版PEP）", "grade": "六年级", "topic": "教材同步", "tags": ["PEP", "上册"] },
+        { "bvid": "BV1nE411j7nR", "title": "小学英语语法突破", "grade": "小学通用", "topic": "语法", "tags": ["零基础", "系统课"] },
+        { "bvid": "BV1yi4y1P7Ng", "title": "小学生英语对话天天练", "grade": "小学通用", "topic": "口语", "tags": ["跟读", "模仿"] },
+        { "bvid": "BV1yzkAYwEq3", "title": "看动画学小学英语（500集全）", "grade": "小学通用", "topic": "动画启蒙", "tags": ["听力", "语感"] },
+        { "bvid": "BV1bfhgzrECQ", "title": "20天背完小学英语800词（118集全）", "grade": "小学通用", "topic": "词汇", "tags": ["单词", "PDF"] },
+        { "bvid": "BV1xb411x7So", "title": "三年级英语下册·谢珑茜44讲", "grade": "三年级", "topic": "名师课程", "tags": ["系统课", "下册"] },
+        { "bvid": "BV1Ap4y1j7d3", "title": "自然拼读趣味动画（80集全）", "grade": "小学通用", "topic": "自然拼读", "tags": ["动画", "零基础"] }
+      ]
+    },
+    {
+      "subject": "olympiad",
+      "subjectName": "奥数思维",
+      "items": [
+        { "bvid": "BV1evS1YnEpV", "title": "高斯数学1-6年级动画版（430集全）", "grade": "小学通用", "topic": "思维训练", "tags": ["动画", "1-6年级"] },
+        { "bvid": "BV15y4y1Z7nn", "title": "高斯奥数动画（429集全）", "grade": "小学通用", "topic": "思维训练", "tags": ["重难点", "1-6年级"] },
+        { "bvid": "BV1UWy3YwEEr", "title": "六年级系统数学思维课（80集全）", "grade": "六年级", "topic": "思维训练", "tags": ["讲义", "配套习题"] },
+        { "bvid": "BV1ir4y1S7AX", "title": "看动画学奥数·一年级（86集全）", "grade": "一年级", "topic": "思维训练", "tags": ["动画", "启蒙"] },
+        { "bvid": "BV1tP411q7Dp", "title": "超级课堂奥数动画（38集全）", "grade": "小学通用", "topic": "思维训练", "tags": ["经典题型", "动画"] },
+        { "bvid": "BV1n5hCzDEdx", "title": "奇妙的数学之旅（761集全）", "grade": "小学通用", "topic": "思维训练", "tags": ["同步教材", "进阶"] },
+        { "bvid": "BV1FL4y1H7Nc", "title": "四年级奥数思维拓展训练", "grade": "四年级", "topic": "思维训练", "tags": ["拓展", "四年级"] },
+        { "bvid": "BV1bb4y1S7Tr", "title": "小学数学思维训练1-6年级", "grade": "小学通用", "topic": "思维训练", "tags": ["系统课", "1-6年级"] },
+        { "bvid": "BV1ixXDYkET6", "title": "三年级系统数学思维课（84集全）", "grade": "三年级", "topic": "思维训练", "tags": ["讲义", "配套习题"] },
+        { "bvid": "BV1eR4y1x7yp", "title": "五年级奥数思维拓展训练", "grade": "五年级", "topic": "思维训练", "tags": ["拓展", "五年级"] }
+      ]
+    },
+    {
+      "subject": "documentary",
+      "subjectName": "纪录片",
+      "items": [
+        { "bvid": "BV1FNVqzQEVq", "title": "微观小世界·儿童自然科普", "grade": "小学通用", "topic": "自然科普", "tags": ["动画纪录片", "昆虫"] },
+        { "bvid": "BV1xZ7YzeEa4", "title": "DK儿童百科动画", "grade": "小学通用", "topic": "百科科普", "tags": ["科学启蒙", "每日打卡"] },
+        { "bvid": "BV1FuFozCEnd", "title": "央视力荐·100部高分儿童纪录片", "grade": "小学通用", "topic": "综合纪录片", "tags": ["央视推荐", "合辑"] },
+        { "bvid": "BV1BW4y1Z7B1", "title": "儿童科普纪录片·动物篇（212集全）", "grade": "小学通用", "topic": "动物科普", "tags": ["动物", "3-16岁"] },
+        { "bvid": "BV1Xy4y1f7vj", "title": "微观小世界·全四季＋大电影", "grade": "小学通用", "topic": "自然科普", "tags": ["昆虫", "收藏版"] },
+        { "bvid": "BV1WDbQz3Ee8", "title": "儿童科普动画启蒙（256集全）", "grade": "小学通用", "topic": "科普启蒙", "tags": ["央视推荐", "3-15岁"] },
+        { "bvid": "BV1Zu4y1h7W3", "title": "儿童科普纪录片·植物篇（212集全）", "grade": "小学通用", "topic": "植物科普", "tags": ["植物", "3-15岁"] },
+        { "bvid": "BV1cTByYhEJR", "title": "儿童科普纪录片·海洋探秘篇", "grade": "小学通用", "topic": "海洋科普", "tags": ["海洋", "海底世界"] },
+        { "bvid": "BV1o84y1X7oU", "title": "儿童科普纪录片·宇宙篇（212集全）", "grade": "小学通用", "topic": "宇宙科普", "tags": ["宇宙", "3-15岁"] },
+        { "bvid": "BV1qkjJzVEkN", "title": "十万个为什么·儿童版（100集全）", "grade": "小学通用", "topic": "科普启蒙", "tags": ["十万个为什么", "亲子"] }
+      ]
+    }
+  ]
+}

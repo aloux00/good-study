@@ -151,41 +151,31 @@ async function handle(req, res, url) {
   const base = origin(req);
 
   if (p === '/tvbox/api.php') {
-    const ac = q.get('ac') || 'list';
+    // 影视仓 / TVBox 的苹果 CMS V10 蜘蛛统一用 ac=videolist 处理首页/分类/详情/搜索，
+    // 老版本用 ac=list / ac=detail / ac=search。这里都兼容。
+    const ac = q.get('ac') || 'videolist';
     const { courses } = loadData();
+    const ids = (q.get('ids') || '').trim();
+    const wd = (q.get('wd') || '').trim();
+    const typeId = (q.get('t') || q.get('id') || '').trim();
+    const catList = subjects().map(s => ({
+      type_id: s.key, type_name: s.name + '（' + s.count + '）', type_en: s.key,
+    }));
 
-    if (ac === 'list' && !q.get('id')) {
-      const list = subjects().map(s => ({
-        type_id: s.key, type_name: s.name + '（' + s.count + '）', type_en: s.key,
-      }));
-      // 不同电视端对分类字段名不一致，class / types 都给出，兼容老版本
-      return json(res, 200, { code: 1, msg: 'ok', class: list, types: list });
-    }
-
-    if (ac === 'list') {
-      const id = q.get('id');
-      const pg = Math.max(1, parseInt(q.get('pg') || '1', 10) || 1);
-      const all = courses.filter(c => (c.subject || 'other') === id || c.id === id);
-      const start = (pg - 1) * PAGE_SIZE;
-      const list = all.slice(start, start + PAGE_SIZE).map(c => vodBrief(c, base));
-      return json(res, 200, {
-        code: 1, msg: 'ok', page: pg, pagecount: Math.ceil(all.length / PAGE_SIZE),
-        limit: PAGE_SIZE, total: all.length, list,
-      });
-    }
-
-    if (ac === 'detail') {
-      const ids = (q.get('ids') || '').split(',').filter(Boolean);
-      const list = ids.map(id => courses.find(c => c.id === id)).filter(Boolean).map(c => vodDetail(c, base));
+    // 详情：ids 优先（不同版本分别用 ac=detail 或 ac=videolist&ids=）
+    if (ids || ac === 'detail') {
+      const list = ids.split(',').filter(Boolean)
+        .map(id => courses.find(c => c.id === id))
+        .filter(Boolean).map(c => vodDetail(c, base));
       return json(res, 200, { code: 1, msg: 'ok', list });
     }
 
-    if (ac === 'search') {
-      const wd = (q.get('wd') || '').trim().toLowerCase();
+    // 搜索
+    if (wd || ac === 'search') {
       const pg = Math.max(1, parseInt(q.get('pg') || '1', 10) || 1);
       const all = !wd ? [] : courses.filter(c =>
         [c.title, c.creator, c.topic, c.subjectName, (c.tags || []).join(' ')]
-          .join(' ').toLowerCase().includes(wd)
+          .join(' ').toLowerCase().includes(wd.toLowerCase())
       );
       const start = (pg - 1) * PAGE_SIZE;
       const list = all.slice(start, start + PAGE_SIZE).map(c => vodBrief(c, base));
@@ -195,7 +185,27 @@ async function handle(req, res, url) {
       });
     }
 
-    return json(res, 400, { code: 0, msg: 'unknown ac' });
+    // 首页：影视仓请求 ac=videolist&pg=1，必须同时给分类和视频列表，否则首页空白
+    if (!typeId) {
+      const pg = Math.max(1, parseInt(q.get('pg') || '1', 10) || 1);
+      const start = (pg - 1) * PAGE_SIZE;
+      const list = courses.slice(start, start + PAGE_SIZE).map(c => vodBrief(c, base));
+      return json(res, 200, {
+        code: 1, msg: 'ok', page: pg, pagecount: Math.ceil(courses.length / PAGE_SIZE),
+        limit: PAGE_SIZE, total: courses.length,
+        class: catList, types: catList, list,
+      });
+    }
+
+    // 分类列表：ac=list&id=math 或 ac=videolist&t=math
+    const pg = Math.max(1, parseInt(q.get('pg') || '1', 10) || 1);
+    const all = courses.filter(c => (c.subject || 'other') === typeId || c.id === typeId);
+    const start = (pg - 1) * PAGE_SIZE;
+    const list = all.slice(start, start + PAGE_SIZE).map(c => vodBrief(c, base));
+    return json(res, 200, {
+      code: 1, msg: 'ok', page: pg, pagecount: Math.ceil(all.length / PAGE_SIZE),
+      limit: PAGE_SIZE, total: all.length, class: catList, types: catList, list,
+    });
   }
 
   if (p === '/tvbox/play') {
