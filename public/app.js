@@ -13,11 +13,16 @@ const LS_SUBJECT = 'kezhan.subject';
 const LS_PROGRESS = 'kezhan.progress.cache';
 const FALLBACK_DURATION = 600;
 
+// 学段：小学课程的年级集合，其余归高中
+const PRIMARY_GRADES = new Set(['一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '小学通用']);
+const stageOf = (c) => (PRIMARY_GRADES.has(c.grade) ? 'primary' : 'senior');
+const coursesOfStage = (stage) => state.courses.filter((c) => stageOf(c) === stage);
+
 const state = {
   courses: [],
   meta: {},
   progress: {},
-  filters: { grade: 'all', subject: 'math', status: 'all', sort: 'score', q: '' },
+  filters: { stage: 'senior', grade: 'all', subject: 'math', status: 'all', sort: 'score', q: '' },
   code: null,
   online: false,
   syncing: false,
@@ -86,10 +91,17 @@ async function loadCourses() {
   $('dataNote').textContent =
     `${state.courses.length} 门课程 · ${eps} 个分集 · 核对于 ${data.generatedAt}` +
     (dead.length ? ` · 已隐藏 ${dead.length} 门失效课程` : '');
-  // 默认学科用上次选过的，没有则取课程库第一个学科，避免写死 math
-  const keys = (data.subjects || []).map((s) => s.key);
+  // 默认学段用上次选过的；默认学科用上次选过的，没有则取当前学段第一个学科
+  const stage = localStorage.getItem('kezhan.stage');
+  if (stage === 'primary' || stage === 'senior') state.filters.stage = stage;
+  state.filters.subject = defaultSubjectFor(state.filters.stage);
+}
+
+function defaultSubjectFor(stage) {
+  const present = new Set(coursesOfStage(stage).map((c) => c.subject));
+  const ordered = (state.meta.subjects || []).map((s) => s.key).filter((k) => present.has(k));
   const last = localStorage.getItem(LS_SUBJECT);
-  state.filters.subject = last && keys.includes(last) ? last : (keys[0] || 'math');
+  return last && ordered.includes(last) ? last : (ordered[0] || 'math');
 }
 
 /* ---------------- 进度读写 ---------------- */
@@ -361,7 +373,17 @@ window.addEventListener('beforeunload', () => {
 /* ---------------- 筛选 ---------------- */
 
 function buildFilters() {
-  const grades = ['all'].concat(state.meta.grades || []);
+  const stage = state.filters.stage;
+  const inStage = coursesOfStage(stage);
+
+  // 学段按钮高亮
+  document.querySelectorAll('#stageChips [data-stage]').forEach((b) => {
+    b.classList.toggle('on', b.dataset.stage === stage);
+  });
+
+  // 年级：只列当前学段实际存在的年级，按 meta 顺序
+  const present = new Set(inStage.map((c) => c.grade).filter(Boolean));
+  const grades = ['all'].concat((state.meta.grades || []).filter((g) => present.has(g)));
   const gc = $('gradeChips');
   gc.innerHTML = '';
   grades.forEach((g) => {
@@ -371,17 +393,38 @@ function buildFilters() {
     gc.appendChild(b);
   });
 
+  // 学科：按当前学段的课程统计数量，只显示该学段有的学科
+  const counts = {};
+  inStage.forEach((c) => { counts[c.subject] = (counts[c.subject] || 0) + 1; });
   const sc = $('subjectChips');
   sc.innerHTML = '';
   (state.meta.subjects || []).forEach((s) => {
-    const b = el('button', 'chip' + (state.filters.subject === s.key ? ' on' : ''), `${s.name} ${s.count}`);
+    if (!counts[s.key]) return;
+    const b = el('button', 'chip' + (state.filters.subject === s.key ? ' on' : ''), `${s.name} ${counts[s.key]}`);
     b.type = 'button';
     b.dataset.subject = s.key;
     sc.appendChild(b);
   });
 }
 
+function switchStage(stage) {
+  if (stage !== 'primary' && stage !== 'senior') return;
+  if (state.filters.stage === stage) return;
+  state.filters.stage = stage;
+  state.filters.grade = 'all';                       // 换学段重置年级，避免小学年级配高中课程
+  state.filters.subject = defaultSubjectFor(stage);
+  try { localStorage.setItem('kezhan.stage', stage); } catch (_) { /* 隐私模式忽略 */ }
+  try { localStorage.setItem(LS_SUBJECT, state.filters.subject); } catch (_) { /* 隐私模式忽略 */ }
+  buildFilters();
+  render();
+}
+
 function bindChipGroups() {
+  $('stageChips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-stage]');
+    if (!b || b.disabled) return;
+    switchStage(b.dataset.stage);
+  });
   $('gradeChips').addEventListener('click', (e) => {
     const b = e.target.closest('[data-grade]');
     if (!b) return;
@@ -437,6 +480,7 @@ const COVER_COLORS = [
 function filtered() {
   const f = state.filters;
   const list = state.courses.filter((c) => {
+    if (stageOf(c) !== f.stage) return false;
     if (f.subject !== 'all' && c.subject !== f.subject) return false;
     if (f.grade !== 'all' && c.grade !== f.grade) return false;
     if (f.status !== 'all' && courseStats(c).status !== f.status) return false;
@@ -539,7 +583,8 @@ function render() {
   cards.appendChild(frag);
 
   const subj = (state.meta.subjects || []).find((s) => s.key === state.filters.subject);
-  const title = subj ? '高中' + subj.name : '全部课程';
+  const stageLabel = state.filters.stage === 'primary' ? '小学' : '高中';
+  const title = subj ? stageLabel + subj.name : '全部课程';
   const gradeText = state.filters.grade === 'all' ? '' : ' · ' + state.filters.grade;
   $('listTitle').textContent = title + gradeText;
   const sortText = state.filters.sort === 'score' ? '口碑优先' : state.filters.sort === 'play' ? '按播放量' : '按我的进度';
