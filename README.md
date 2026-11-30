@@ -346,7 +346,51 @@ schema.sql                  D1 建表语句
 - **限流是进程内的**。Workers 冷启动会清零、多实例不共享。防 6 位码枚举够用；要严格限流需换 Durable Objects。
 - **免费额度**：Workers 10 万请求/天、D1 10 万行写/天。家庭使用远低于此。
 
-## 十一、目录说明
+## 十一、电视端播放（TVBox / 影视仓）
+
+把课程库变成电视上能点播的源，直接在 TVBox / 影视仓里导入 `tvbox.json`，或手动建一条站点：
+
+```json
+{
+  "key": "kezhan",
+  "name": "课栈·高中课程",
+  "type": 3,
+  "api": "http://<服务器 IP>:8080/tvbox/api.php",
+  "searchable": 1,
+  "playable": 1
+}
+```
+
+`<服务器 IP>` 填跑 `server.js` 那台机器（如 `192.168.12.133`）。手机、电视同一局域网即可；不在家需配合内网穿透或反代。
+
+**它不是把 2990 集下载下来**，而是把 `bvid` 实时换成 B 站可播直链：
+
+1. 仓库里的 `public/data/cids.json` 存好每集 cid（56 门 / 2987 集，用 `node tools/build_cids.js` 生成）
+2. 电视请求 `/tvbox/api.php?ac=detail&ids=math-01` 拿到分集列表
+3. 点某一集时访问 `/tvbox/play?bvid=xxx&cid=yyy`，服务端调 B 站 `playurl` 接口拿到 mp4 直链，302 跳转给电视
+
+**为什么不直接把直链写进 JSON**：B 站直链带签名、只有 2 小时有效期，且默认强制校验 `Referer`（电视端裸请求会 403）。实测 `platform=html5` 参数返回的 mp4 流不需要 Referer，所以播放时现取即可，服务端不代理流量，带宽压力全在 B 站 CDN。
+
+**接口一览**（苹果 CMS V10 格式，`type: 3`）：
+
+| 请求 | 用途 |
+|---|---|
+| `ac=list` | 学科分类（数学/物理/化学/英语） |
+| `ac=list&id=math&pg=1` | 某学科课程列表，每页 40 条 |
+| `ac=detail&ids=math-01` | 课程详情 + 分集播放地址 |
+| `ac=search&wd=不等式` | 全库搜索 |
+| `/tvbox/play?bvid=&cid=` | 302 到可播 mp4 |
+| `/tvbox/ping` | 健康检查 |
+
+**几个要点**：
+
+- 只支持自建版（`server.js`）。Cloudflare Pages 版把静态资源放在 `public/`，`tvbox.json` 里的接口地址仍指向自建服务，两者互不影响。
+- 电视端进度**不会**写回课栈学习码系统——这是两套独立的进度。`tvbox.json` 的目的就是把课程内容送进电视播，进度管理仍建议用浏览器版。
+- cid 映射以 B 站当前实际分集为准。本地 `courses.json` 是人工快照，4 门课集数已与 B 站不符（见 `cids.json` 的 `drift` 字段）；电视端播的是 B 站实际集数。
+- 清晰度固定为 720P（`qn=64`），这是 B 站未登录 html5 接口能拿到的最高 progressive 单文件流。1080P 需要登录 Cookie，且是 DASH 分离流，电视端处理麻烦。
+- 如果 B 站接口临时抽风（412 风控等），`/tvbox/play` 返回 502 和原因，电视端会提示播放失败。
+
+## 十二、目录说明
 
 ```
 server.js                 后端（自建版）：静态托管 + 学习码 + 进度同步（零依赖）
@@ -355,9 +399,13 @@ public/index.html         页面骨架
 public/app.css            样式（含深色模式、移动端断点）
 public/app.js             前端逻辑：筛选、分集播放、进度、家长视图
 public/data/courses.json  课程库（56 门 / 2990 集，含封面与推荐理由）
+public/data/cids.json     B 站分集 cid 映射（56 门 / 2987 集，供电视端播放）
 public/_routes.json       Cloudflare Pages 路由规则（仅 /api/* 走 Functions）
 functions/api/[[path]].js Cloudflare 版进度 API（D1 存储）
 schema.sql                D1 建表语句
+tvbox.js                  TVBox / 影视仓苹果 CMS 接口（自建版）
+tvbox.json                电视端可直接导入的配置文件模板
 tools/update_courses.js   数据维护脚本：查失效、补封面、生成推荐理由（本地运行）
+tools/build_cids.js       cid 映射生成脚本（本地运行，电视端播放依赖它）
 .gitignore                忽略运行时数据与临时备份
 ```

@@ -1,0 +1,235 @@
+'use strict';
+/**
+ * TVBox / 影视仓 苹果 CMS V10 兼容接口（零依赖）
+ *
+ * 挂载在 server.js 的 /tvbox/* 路径下。电视端只需在配置文件里填
+ *   api: http://<主机>:8080/tvbox/api.php
+ * 即可看到全部课程，点播时由 /tvbox/play 实时解析出 B 站 mp4 直链。
+ *
+ * 接口约定（苹果 CMS V10 常用格式）：
+ *   GET /tvbox/api.php?ac=list           分类列表（学科）
+ *   GET /tvbox/api.php?ac=list&id=math   某分类课程列表（支持 pg 分页）
+ *   GET /tvbox/api.php?ac=detail&ids=math-01  课程详情（含分集播放地址）
+ *   GET /tvbox/api.php?ac=search&wd=不等式     搜索
+ *   GET /tvbox/play?bvid=xxx&cid=yyy     302 到 B 站 mp4 直链（核心）
+ *
+ * B 站取流要点（实测 2026-11-30）：
+ *   - playurl 必须带 platform=html5，返回的 mp4 流不需要 Referer，TVBox 可直接播
+ *   - 不带该参数时直链强制校验 Referer，电视端会 403
+ *   - 直链签名 2 小时过期，所以必须播放时现取，不能静态缓存
+ */
+
+const fs = require('fs');
+const path = require('path');
+const https = require('https');
+
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const COURSES_FILE = path.join(PUBLIC_DIR, 'data', 'courses.json');
+const CIDS_FILE = path.join(PUBLIC_DIR, 'data', 'cids.json');
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+  '(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+const TIMEOUT = 10000;
+
+let cache = null;      // { courses, cids, at }
+const PAGE_SIZE = 40;
+
+function log(...a) { console.log(new Date().toISOString(), '[tvbox]', ...a); }
+
+function loadData() {
+  const cStat = fs.statSync(COURSES_FILE).mtimeMs;
+  const iStat = fs.existsSync(CIDS_FILE) ? fs.statSync(CIDS_FILE).mtimeMs : 0;
+  if (cache && cache.cStat === cStat && cache.iStat === iStat) return cache.data;
+  const courses = JSON.parse(fs.readFileSync(COURSES_FILE, 'utf8')).courses || [];
+  const cids = fs.existsSync(CIDS_FILE) ? JSON.parse(fs.readFileSync(CIDS_FILE, 'utf8')).map || {} : {};
+  const data = { courses, cids };
+  cache = { data, cStat, iStat };
+  return data;
+}
+
+function json(res, status, obj) {
+  const body = Buffer.from(JSON.stringify(obj));
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': body.length,
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function txt(res, status, s) {
+  const body = Buffer.from(String(s));
+  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': body.length });
+  res.end(body);
+}
+
+function origin(req) {
+  const host = req.headers.host || 'localhost:8080';
+  return 'http://' + host;
+}
+
+// ---------- 苹果 CMS 数据格式 ----------
+
+function vodBrief(c, base) {
+  return {
+    vod_id: c.id,
+    vod_name: c.title,
+    vod_sub: (c.creator || '') + ' · ' + (c.topic || ''),
+    vod_class: c.subjectName || c.subject,
+    vod_tag: (c.tags || []).join(','),
+    vod_actor: c.creator || '',
+    vod_remarks: c.partCount > 1 ? (c.partCount + ' 集') : '单集',
+    vod_pic: c.cover || '',
+    vod_time: c.verifiedAt || '',
+    vod_play_from: '课栈',
+    vod_play_url: base + '/tvbox/api.php?ac=detail&ids=' + encodeURIComponent(c.id),
+    vod_score: String(c.score == null ? '' : c.score),
+    vod_description: c.reason || '',
+  };
+}
+
+function vodDetail(c, base) {
+  const { cids } = loadData();
+  const list = cids[c.bvid] || (c.parts || []).map(p => ({ cid: '', t: p.t, d: p.d }));
+  const play = list.map((p, i) => {
+    const name = '第' + (i + 1) + '集';
+    const url = p.cid
+      ? base + '/tvbox/play?bvid=' + encodeURIComponent(c.bvid) + '&cid=' + encodeURIComponent(p.cid)
+      : '';
+    return name + '$' + url;
+  }).join('#');
+  return {
+    vod_id: c.id,
+    vod_name: c.title,
+    vod_pic: c.cover || '',
+    vod_remarks: c.partCount > 1 ? (c.partCount + ' 集') : '单集',
+    vod_content: (c.reason || '') + '｜' + (c.creator || '') + ' · ' + (c.topic || '') + ' · ' + (c.grade || ''),
+    vod_play_from: '课栈',
+    vod_play_url: play,
+    vod_play_note: '',
+  };
+}
+
+function subjects() {
+  const { courses } = loadData();
+  const m = {};
+  courses.forEach(c => {
+    const k = c.subject || 'other';
+    if (!m[k]) m[k] = { key: k, name: c.subjectName || k, count: 0 };
+    m[k].count++;
+  });
+  return Object.values(m);
+}
+
+// ---------- B 站取流 ----------
+
+function playurl(bvid, cid) {
+  return new Promise(resolve => {
+    const q = '/x/player/playurl?bvid=' + encodeURIComponent(bvid) +
+      '&cid=' + encodeURIComponent(cid) + '&qn=64&fnval=0&fnver=0&fourk=0&platform=html5';
+    const req = https.get({
+      host: 'api.bilibili.com',
+      path: q,
+      headers: { 'User-Agent': UA, 'Referer': 'https://www.bilibili.com/' },
+    }, r => {
+      let s = '';
+      r.on('data', c => s += c);
+      r.on('end', () => {
+        try { resolve({ status: r.statusCode, json: JSON.parse(s) }); }
+        catch (e) { resolve({ status: r.statusCode, json: null }); }
+      });
+    });
+    req.on('error', e => resolve({ status: 0, json: null, err: e.code }));
+    req.setTimeout(TIMEOUT, () => { req.destroy(); resolve({ status: -1, json: null, err: 'timeout' }); });
+  });
+}
+
+// ---------- 路由 ----------
+
+async function handle(req, res, url) {
+  const p = url.pathname;
+  const q = url.searchParams;
+  const base = origin(req);
+
+  if (p === '/tvbox/api.php') {
+    const ac = q.get('ac') || 'list';
+    const { courses } = loadData();
+
+    if (ac === 'list' && !q.get('id')) {
+      const list = subjects().map(s => ({
+        type_id: s.key, type_name: s.name + '（' + s.count + '）', type_en: s.key,
+      }));
+      // 不同电视端对分类字段名不一致，class / types 都给出，兼容老版本
+      return json(res, 200, { code: 1, msg: 'ok', class: list, types: list });
+    }
+
+    if (ac === 'list') {
+      const id = q.get('id');
+      const pg = Math.max(1, parseInt(q.get('pg') || '1', 10) || 1);
+      const all = courses.filter(c => (c.subject || 'other') === id || c.id === id);
+      const start = (pg - 1) * PAGE_SIZE;
+      const list = all.slice(start, start + PAGE_SIZE).map(c => vodBrief(c, base));
+      return json(res, 200, {
+        code: 1, msg: 'ok', page: pg, pagecount: Math.ceil(all.length / PAGE_SIZE),
+        limit: PAGE_SIZE, total: all.length, list,
+      });
+    }
+
+    if (ac === 'detail') {
+      const ids = (q.get('ids') || '').split(',').filter(Boolean);
+      const list = ids.map(id => courses.find(c => c.id === id)).filter(Boolean).map(c => vodDetail(c, base));
+      return json(res, 200, { code: 1, msg: 'ok', list });
+    }
+
+    if (ac === 'search') {
+      const wd = (q.get('wd') || '').trim().toLowerCase();
+      const pg = Math.max(1, parseInt(q.get('pg') || '1', 10) || 1);
+      const all = !wd ? [] : courses.filter(c =>
+        [c.title, c.creator, c.topic, c.subjectName, (c.tags || []).join(' ')]
+          .join(' ').toLowerCase().includes(wd)
+      );
+      const start = (pg - 1) * PAGE_SIZE;
+      const list = all.slice(start, start + PAGE_SIZE).map(c => vodBrief(c, base));
+      return json(res, 200, {
+        code: 1, msg: 'ok', page: pg, pagecount: Math.ceil(all.length / PAGE_SIZE),
+        limit: PAGE_SIZE, total: all.length, list,
+      });
+    }
+
+    return json(res, 400, { code: 0, msg: 'unknown ac' });
+  }
+
+  if (p === '/tvbox/play') {
+    const bvid = q.get('bvid') || '';
+    const cid = q.get('cid') || '';
+    if (!/^BV[0-9A-Za-z]{10}$/.test(bvid) || !/^\d+$/.test(cid)) {
+      return txt(res, 400, 'bad bvid/cid');
+    }
+    const r = await playurl(bvid, cid);
+    const d = r.json && r.json.code === 0 ? r.json.data : null;
+    const item = d && d.durl && d.durl[0];
+    if (!item || !item.url) {
+      log('playurl failed', bvid, cid, r.status, r.json && r.json.code, r.json && r.json.message);
+      return txt(res, 502, '无法取得播放地址：' + ((r.json && r.json.message) || ('HTTP ' + r.status)));
+    }
+    // html5 平台的直链无需 Referer，302 交给电视端直接播，服务端不代理流量
+    res.writeHead(302, {
+      Location: item.url,
+      'Cache-Control': 'no-store',
+      'Content-Type': 'text/plain; charset=utf-8',
+    });
+    return res.end('redirecting');
+  }
+
+  if (p === '/tvbox/ping') {
+    const { courses, cids } = loadData();
+    return json(res, 200, {
+      ok: true, courses: courses.length,
+      cids: Object.keys(cids).length,
+      episodes: Object.values(cids).reduce((s, a) => s + (a.length || 0), 0),
+    });
+  }
+
+  return json(res, 404, { code: 0, msg: 'not found' });
+}
+
+module.exports = { handle };

@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const fsp = fs.promises;
 const crypto = require('crypto');
+const tvbox = require('./tvbox');   // TVBox / 影视仓 点播接口
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -411,6 +412,14 @@ async function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
+    // TVBox / 影视仓 苹果 CMS 兼容接口（独立模块，不影响原有 API）
+    if (url.pathname.startsWith('/tvbox/')) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405).end('method not allowed');
+        return;
+      }
+      return await tvbox.handle(req, res, url);
+    }
     if (url.pathname.startsWith('/api/')) {
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {
