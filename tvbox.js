@@ -120,6 +120,26 @@ function subjects() {
   return Object.values(m);
 }
 
+// 影视仓各版本回传分类 id 的形态不一：可能是 subject key(math)、中文名(数学)、
+// 带数量的 type_name(数学（25）)、或 class 里的数字序号。这里统一归一。
+function matchCategory(courses, id) {
+  if (!id) return courses;
+  let all = courses.filter(c =>
+    (c.subject || 'other') === id || c.id === id || (c.subjectName || '') === id);
+  if (all.length) return all;
+  const clean = String(id).replace(/[（(]\s*\d+\s*[）)]/g, '').trim();
+  if (clean && clean !== id) {
+    all = courses.filter(c => (c.subjectName || '') === clean || (c.subject || '') === clean);
+    if (all.length) return all;
+  }
+  if (/^\d+$/.test(id)) {
+    const subs = subjects();
+    const s = subs[parseInt(id, 10) - 1];
+    if (s) return courses.filter(c => (c.subject || 'other') === s.key);
+  }
+  return courses.filter(c => (c.subjectName || '').includes(id));
+}
+
 // ---------- B 站取流 ----------
 
 function playurl(bvid, cid) {
@@ -149,6 +169,7 @@ async function handle(req, res, url) {
   const p = url.pathname;
   const q = url.searchParams;
   const base = origin(req);
+  log('REQ', p + (q.toString() ? '?' + q.toString() : ''));
 
   // 苹果 CMS 接口路径常见变体：/tvbox/api.php、/tvbox/api.php/provide/vod、
   // /tvbox/api.php/provide/vod/ 都归到同一个处理器
@@ -159,7 +180,12 @@ async function handle(req, res, url) {
     const { courses } = loadData();
     const ids = (q.get('ids') || '').trim();
     const wd = (q.get('wd') || '').trim();
-    const typeId = (q.get('t') || q.get('id') || '').trim();
+    // 分类 id 参数名各版本不同：t / id / type / type_id / cat / class / tid
+    let typeId = '';
+    for (const k of ['t', 'id', 'type', 'type_id', 'typeId', 'cat', 'class', 'tid']) {
+      const v = q.get(k);
+      if (v && v.trim()) { typeId = v.trim(); break; }
+    }
     const catList = subjects().map(s => ({
       type_id: s.key, type_name: s.name + '（' + s.count + '）', type_en: s.key,
     }));
@@ -176,7 +202,7 @@ async function handle(req, res, url) {
     if (wd || ac === 'search') {
       const pg = Math.max(1, parseInt(q.get('pg') || '1', 10) || 1);
       const all = !wd ? [] : courses.filter(c =>
-        [c.title, c.creator, c.topic, c.subjectName, (c.tags || []).join(' ')]
+        [c.title, c.creator, c.topic, c.subjectName, c.subject, (c.tags || []).join(' ')]
           .join(' ').toLowerCase().includes(wd.toLowerCase())
       );
       const start = (pg - 1) * PAGE_SIZE;
@@ -199,9 +225,10 @@ async function handle(req, res, url) {
       });
     }
 
-    // 分类列表：ac=list&id=math 或 ac=videolist&t=math
+    // 分类列表：ac=list&id=math 或 ac=videolist&t=math，兼容中英文/数字序号分类 id
     const pg = Math.max(1, parseInt(q.get('pg') || '1', 10) || 1);
-    const all = courses.filter(c => (c.subject || 'other') === typeId || c.id === typeId);
+    const all = matchCategory(courses, typeId);
+    log('CATEGORY', JSON.stringify(typeId), '->', all.length, 'courses');
     const start = (pg - 1) * PAGE_SIZE;
     const list = all.slice(start, start + PAGE_SIZE).map(c => vodBrief(c, base));
     return json(res, 200, {
