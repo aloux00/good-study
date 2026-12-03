@@ -329,11 +329,21 @@ Settings → Variables and Secrets → Add，类型选 **Secret**：
 
 设置后前端首次访问会弹框要求粘贴一次。不设则保持家用免配置模式，学习码是唯一凭证。
 
+如果还要让 Cloudflare 版给影视仓 / TVBox 用，再加一个变量：
+
+- Name：`TVBOX_API_BASE`
+- Value：你的国内 PHP 主机接口地址，例如 `https://skytv.xlphp.net/kezhan/tvbox.php`
+
+设置后 `/tvbox.json` 和 `/site.json` 会自动生成接口地址，不再写死内网 IP；换主机只需改这个变量并重新部署一次。
+
 ### 5. 新增文件
 
 ```
 functions/api/[[path]].js   Pages Functions：进度 API（与原 server.js 契约一致）
-public/_routes.json         只让 /api/* 走 Functions，静态资源直接由 CDN 返回
+functions/tvbox.json.js     动态生成影视仓配置（接口地址取自 TVBOX_API_BASE）
+functions/site.json.js      动态生成影视仓站点配置
+functions/tvbox/[[path]].js 把 /tvbox/* 302 转发到国内 PHP 主机
+public/_routes.json         只让 /api/* 与 /tvbox* 走 Functions，其余静态资源直出
 schema.sql                  D1 建表语句
 ```
 
@@ -385,7 +395,7 @@ schema.sql                  D1 建表语句
 
 **几个要点**：
 
-- 只支持自建版（`server.js`）。Cloudflare Pages 版把静态资源放在 `public/`，`tvbox.json` 里的接口地址仍指向自建服务，两者互不影响。
+- Cloudflare Pages 版现在也支持电视端：影视仓配置填 `https://你的Pages域名/tvbox.json`，Pages Function 会按 `TVBOX_API_BASE` 自动生成接口地址并转发到国内 PHP 主机。**换域名或换 PHP 主机只改环境变量**，不需要改 JSON 文件。若没设 `TVBOX_API_BASE`，配置会回退到本站 `/tvbox/api.php`，但 Pages 没有解析 B 站直链的能力，必须设置该变量指向能解析的主机。
 - 电视端进度**不会**写回课栈学习码系统——这是两套独立的进度。`tvbox.json` 的目的就是把课程内容送进电视播，进度管理仍建议用浏览器版。
 - cid 映射以 B 站当前实际分集为准。本地 `courses.json` 是人工快照，4 门课集数已与 B 站不符（见 `cids.json` 的 `drift` 字段）；电视端播的是 B 站实际集数。
 - 清晰度固定为 720P（`qn=64`），这是 B 站未登录 html5 接口能拿到的最高 progressive 单文件流。1080P 需要登录 Cookie，且是 DASH 分离流，电视端处理麻烦。
